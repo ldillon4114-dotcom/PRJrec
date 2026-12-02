@@ -108,12 +108,12 @@ function load(){all().then(function(rs){allCache=rs.sort(function(a,b){return b.
   d.innerHTML='<video playsinline muted src="'+url+'#t=0.5"></video><div class="meta"><b>'+r.name+'</b><br>'+
    fmt(r.dur)+' · '+Math.round(r.size/1048576*10)/10+' MB<br>'+new Date(r.made).toLocaleString()+'</div>'+
    '<div class="acts"><button data-a="play" data-i="'+r.id+'">PLAY</button>'+
-   '<button data-a="dl" data-i="'+r.id+'">SAVE</button><button class="dB" data-a="del" data-i="'+r.id+'">DEL</button></div>';
+   '<button data-a="dl" data-i="'+r.id+'">SAVE</button><button data-a="ren" data-i="'+r.id+'">RENAME</button><button class="dB" data-a="del" data-i="'+r.id+'">DEL</button></div>';
   grid.appendChild(d)})})}
 grid.onclick=function(e){var b=e.target.closest('button');if(!b)return;var r=allCache.filter(function(x){return x.id===b.dataset.i})[0];if(!r)return;
  if(b.dataset.a==='play'){cur=r;pv.src=urls[r.id];pl.classList.add('on');pv.play().catch(function(){})}
  if(b.dataset.a==='dl'){var a=document.createElement('a');a.href=urls[r.id];a.download=r.name+'.'+r.ext;a.click()}
- if(b.dataset.a==='del'){del(r.id).then(function(){load();pl.classList.remove('on');pv.pause();pv.src=''})}};
+ if(b.dataset.a==='ren'){var n=prompt('Name this video',r.name);if(n&&n.trim()){r.name=n.trim().slice(0,60);put(r).then(load)}} if(b.dataset.a==='del'){del(r.id).then(function(){load();pl.classList.remove('on');pv.pause();pv.src=''})}};
 document.getElementById('bDl').onclick=function(){var a=document.createElement('a');a.href=urls[cur.id];a.download=cur.name+'.'+cur.ext;a.click()};
 document.getElementById('bDel').onclick=function(){del(cur.id).then(function(){load();pl.classList.remove('on');pv.pause();pv.src=''})};
 document.getElementById('bClose').onclick=function(){pl.classList.remove('on');pv.pause();pv.src=''};
