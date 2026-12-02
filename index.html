@@ -1,0 +1,121 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>REC — video vault</title><style>
+:root{--red:#ff3b30;--ink:#f2f2f4;--dim:#8e8e96}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%}
+body{background:#0b0b0d;color:var(--ink);font-family:-apple-system,'Helvetica Neue',Arial,sans-serif;
+ min-height:100%;display:flex;flex-direction:column;align-items:center;padding:18px 14px 40px;
+ user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+h1{font-size:34px;font-weight:800;letter-spacing:.42em;color:var(--red);text-shadow:0 0 24px rgba(255,59,48,.35)}
+#sub{margin-top:6px;font-size:11px;letter-spacing:.34em;color:var(--dim);text-transform:uppercase}
+#camWrap{position:relative;width:min(92vw,420px);aspect-ratio:3/4;margin:20px 0 14px;border-radius:18px;
+ background:#131316;border:1px solid #26262b;overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,.55)}
+#cam{width:100%;height:100%;object-fit:cover;display:none}
+#cam.on{display:block}
+#camOff{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;
+ padding:20px;font-size:13px;letter-spacing:.2em;color:var(--dim);line-height:1.9}
+#recBadge{position:absolute;top:12px;left:12px;display:none;align-items:center;gap:8px;font-size:12px;
+ letter-spacing:.2em;color:var(--red);font-weight:700}
+#recBadge.on{display:flex}
+#dot{width:10px;height:10px;border-radius:50%;background:var(--red);animation:bl 1s infinite}
+@keyframes bl{0%,100%{opacity:1}50%{opacity:.15}}
+#recTime{position:absolute;top:12px;right:12px;font-size:14px;letter-spacing:.14em;color:var(--ink);
+ background:rgba(0,0,0,.5);padding:5px 10px;border-radius:8px;display:none;font-variant-numeric:tabular-nums}
+#recTime.on{display:block}
+#camBtns{position:absolute;bottom:12px;left:0;right:0;display:flex;justify-content:center;gap:12px}
+#bFlip{display:none}
+button{font-family:inherit;color:var(--ink);background:#1a1a1f;border:1px solid #2e2e35;border-radius:12px;
+ padding:12px 18px;font-size:14px;letter-spacing:.12em;cursor:pointer}
+button:active{transform:translateY(1px)}
+button:disabled{opacity:.35}
+#bRec{width:min(92vw,420px);padding:18px;border-radius:16px;font-size:18px;font-weight:800;letter-spacing:.3em;
+ color:#fff;background:linear-gradient(180deg,#e0342a,#a81f17);border:1px solid #ff5b52;
+ box-shadow:0 10px 30px rgba(255,59,48,.25)}
+#bRec.rec{background:linear-gradient(180deg,#3a3a40,#232327);border-color:#4a4a52;color:var(--red)}
+#vault{width:min(92vw,420px);margin-top:26px}
+#vault h2{font-size:13px;letter-spacing:.34em;color:var(--dim);text-transform:uppercase;margin-bottom:12px}
+#vGrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.card{background:#141418;border:1px solid #26262b;border-radius:14px;overflow:hidden}
+.card video{width:100%;aspect-ratio:3/4;object-fit:cover;background:#000;display:block}
+.card .meta{padding:10px 12px;font-size:11px;color:var(--dim);letter-spacing:.08em;line-height:1.7}
+.card .meta b{color:var(--ink);font-weight:600;letter-spacing:.14em}
+.card .acts{display:flex;gap:8px;padding:0 10px 12px}
+.card .acts button{flex:1;padding:9px 0;font-size:11px;letter-spacing:.1em;border-radius:9px}
+.dB{color:#ffb1ab;border-color:#5a2622}
+#vEmpty{padding:30px 0;text-align:center;font-size:12px;letter-spacing:.22em;color:#4c4c54}
+#player{position:fixed;inset:0;background:rgba(0,0,0,.92);display:none;flex-direction:column;
+ align-items:center;justify-content:center;gap:14px;padding:20px;z-index:5}
+#player.on{display:flex}
+#play{width:min(92vw,420px);max-height:70vh;border-radius:14px;background:#000}
+.pRow{display:flex;gap:10px;width:min(92vw,420px)}
+.pRow button{flex:1;padding:13px 0}
+#hint{margin-top:22px;font-size:10px;letter-spacing:.24em;color:#4c4c54;text-align:center;line-height:2}
+</style></head><body>
+<h1>REC</h1><div id="sub">video vault · record multiple videos</div>
+<div id="camWrap">
+ <video id="cam" autoplay playsinline muted></video>
+ <div id="camOff">tap enable camera<br>to start recording</div>
+ <div id="recBadge"><span id="dot"></span>REC</div>
+ <div id="recTime">00:00</div>
+ <div id="camBtns"><button id="bFlip">FLIP CAM</button><button id="bCam">ENABLE CAMERA</button></div>
+</div>
+<button id="bRec" disabled>● REC</button>
+<section id="vault"><h2>VAULT <span id="vCount"></span></h2><div id="vGrid"></div><div id="vEmpty">no recordings yet</div></section>
+<div id="hint">RECORDINGS SAVE IN THE APP AND CAN BE DOWNLOADED TO YOUR CAMERA ROLL</div>
+<div id="player"><video id="play" controls playsinline></video>
+ <div class="pRow"><button id="bDl">DOWNLOAD</button><button id="bDel" class="dB">DELETE</button><button id="bClose">CLOSE</button></div></div>
+<script>
+var DB=null,stream=null,facing='environment',mr=null,chunks=[],t0=0,tmr=null,cur=null,urls={};
+function idb(){return new Promise(function(res,rej){var r=indexedDB.open('recvault',1);
+ r.onupgradeneeded=function(){r.result.createObjectStore('recs',{keyPath:'id'})};
+ r.onsuccess=function(){res(r.result)};r.onerror=function(){rej(r.error)}})}
+function tx(m){return DB.transaction('recs',m).objectStore('recs')}
+function put(r){return new Promise(function(res,rej){var q=tx('readwrite').put(r);q.onsuccess=res;q.onerror=rej})}
+function del(k){return new Promise(function(res,rej){var q=tx('readwrite').delete(k);q.onsuccess=res;q.onerror=rej})}
+function all(){return new Promise(function(res,rej){var q=tx('readonly').getAll();q.onsuccess=function(){res(q.result)};q.onerror=rej})}
+var elCam=document.getElementById('cam'),elOff=document.getElementById('camOff'),
+ elT=document.getElementById('recTime'),bR=document.getElementById('bRec'),
+ bC=document.getElementById('bCam'),bF=document.getElementById('bFlip'),
+ grid=document.getElementById('vGrid'),vE=document.getElementById('vEmpty'),
+ vC=document.getElementById('vCount'),pl=document.getElementById('player'),
+ pv=document.getElementById('play');
+function fmt(s){s=Math.floor(s);return('0'+Math.floor(s/60)).slice(-2)+':'+('0'+s%60).slice(-2)}
+function pick(){var c=['video/mp4','video/webm;codecs=vp9','video/webm',''];for(var i=0;i<c.length;i++){if(!c[i]||MediaRecorder.isTypeSupported(c[i]))return c[i]}return''}
+bC.onclick=function(){navigator.mediaDevices.getUserMedia({video:{facingMode:facing},audio:true}).then(function(st){
+ stream=st;elCam.srcObject=st;elCam.classList.add('on');elOff.style.display='none';bC.style.display='none';
+ bF.style.display='block';bR.disabled=false}).catch(function(){elOff.innerHTML='camera blocked<br>allow camera access in settings'})};
+bF.onclick=function(){if(!stream)return;facing=facing==='environment'?'user':'environment';
+ stream.getTracks().forEach(function(t){t.stop()});
+ navigator.mediaDevices.getUserMedia({video:{facingMode:facing},audio:true}).then(function(st){stream=st;elCam.srcObject=st})};
+bR.onclick=function(){if(mr&&mr.state==='recording'){mr.stop();return}
+ if(!stream)return;chunks=[];var m=pick();
+ mr=chunks.length===0&&m?new MediaRecorder(stream,m):new MediaRecorder(stream);
+ mr.ondataavailable=function(e){if(e.data.size)chunks.push(e.data)};
+ mr.onstop=function(){clearInterval(tmr);var blob=new Blob(chunks,{type:mr.mimeType||'video/mp4'});
+  var ext=/mp4/.test(blob.type)?'mp4':'webm';
+  var rec={id:'r'+Date.now(),name:'REC '+(allCache.length+1),blob:blob,mime:blob.type,ext:ext,
+   size:blob.size,dur:Math.round((Date.now()-t0)/1000),made:Date.now()};
+  put(rec).then(load);bR.textContent='● REC';bR.classList.remove('rec');document.getElementById('recBadge').classList.remove('on');elT.classList.remove('on')};
+ t0=Date.now();mr.start();bR.textContent='■ STOP';bR.classList.add('rec');
+ document.getElementById('recBadge').classList.add('on');elT.classList.add('on');
+ tmr=setInterval(function(){elT.textContent=fmt((Date.now()-t0)/1000)},250)};
+var allCache=[];
+function load(){all().then(function(rs){allCache=rs.sort(function(a,b){return b.made-a.made});
+ vC.textContent=allCache.length?('· '+allCache.length):'';vE.style.display=allCache.length?'none':'block';grid.innerHTML='';
+ allCache.forEach(function(r){var url=URL.createObjectURL(r.blob);urls[r.id]=url;
+  var d=document.createElement('div');d.className='card';
+  d.innerHTML='<video playsinline muted src="'+url+'#t=0.5"></video><div class="meta"><b>'+r.name+'</b><br>'+
+   fmt(r.dur)+' · '+Math.round(r.size/1048576*10)/10+' MB<br>'+new Date(r.made).toLocaleString()+'</div>'+
+   '<div class="acts"><button data-a="play" data-i="'+r.id+'">PLAY</button>'+
+   '<button data-a="dl" data-i="'+r.id+'">SAVE</button><button class="dB" data-a="del" data-i="'+r.id+'">DEL</button></div>';
+  grid.appendChild(d)})})}
+grid.onclick=function(e){var b=e.target.closest('button');if(!b)return;var r=allCache.filter(function(x){return x.id===b.dataset.i})[0];if(!r)return;
+ if(b.dataset.a==='play'){cur=r;pv.src=urls[r.id];pl.classList.add('on');pv.play().catch(function(){})}
+ if(b.dataset.a==='dl'){var a=document.createElement('a');a.href=urls[r.id];a.download=r.name+'.'+r.ext;a.click()}
+ if(b.dataset.a==='del'){del(r.id).then(function(){load();pl.classList.remove('on');pv.pause();pv.src=''})}};
+document.getElementById('bDl').onclick=function(){var a=document.createElement('a');a.href=urls[cur.id];a.download=cur.name+'.'+cur.ext;a.click()};
+document.getElementById('bDel').onclick=function(){del(cur.id).then(function(){load();pl.classList.remove('on');pv.pause();pv.src=''})};
+document.getElementById('bClose').onclick=function(){pl.classList.remove('on');pv.pause();pv.src=''};
+idb().then(function(d){DB=d;load()});
+</script></body></html>
