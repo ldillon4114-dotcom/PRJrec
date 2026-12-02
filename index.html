@@ -13,6 +13,7 @@ h1{font-size:34px;font-weight:800;letter-spacing:.42em;color:var(--red);text-sha
  background:#131316;border:1px solid #26262b;overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,.55)}
 #cam{width:100%;height:100%;object-fit:cover;display:none}
 #cam.on{display:block}
+#cam.mirror{transform:scaleX(-1)}
 #camOff{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;
  padding:20px;font-size:13px;letter-spacing:.2em;color:var(--dim);line-height:1.9}
 #recBadge{position:absolute;top:12px;left:12px;display:none;align-items:center;gap:8px;font-size:12px;
@@ -86,10 +87,10 @@ function fmt(s){s=Math.floor(s);return('0'+Math.floor(s/60)).slice(-2)+':'+('0'+
 function pick(){var c=['video/mp4','video/webm;codecs=vp9','video/webm',''];for(var i=0;i<c.length;i++){if(!c[i]||MediaRecorder.isTypeSupported(c[i]))return c[i]}return''}
 bC.onclick=function(){navigator.mediaDevices.getUserMedia({video:{facingMode:facing},audio:true}).then(function(st){
  stream=st;elCam.srcObject=st;elCam.classList.add('on');elOff.style.display='none';bC.style.display='none';
- bF.style.display='block';bR.disabled=false}).catch(function(){elOff.innerHTML='camera blocked<br>allow camera access in settings'})};
+ bF.style.display='block';bR.disabled=false;elCam.classList.toggle('mirror',facing==='user')}).catch(function(){elOff.innerHTML='camera blocked<br>allow camera access in settings'})};
 bF.onclick=function(){if(!stream)return;facing=facing==='environment'?'user':'environment';
  stream.getTracks().forEach(function(t){t.stop()});
- navigator.mediaDevices.getUserMedia({video:{facingMode:facing},audio:true}).then(function(st){stream=st;elCam.srcObject=st})};
+ navigator.mediaDevices.getUserMedia({video:{facingMode:facing},audio:true}).then(function(st){stream=st;elCam.srcObject=st;elCam.classList.toggle('mirror',facing==='user')})};
 bR.onclick=function(){if(mr&&mr.state==='recording'){mr.stop();return}
  if(!stream)return;chunks=[];var m=pick();
  mr=chunks.length===0&&m?new MediaRecorder(stream,m):new MediaRecorder(stream);
